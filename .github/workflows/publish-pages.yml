@@ -1,0 +1,66 @@
+name: Publish SoryOS APT metadata to GitHub Pages
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Published soryos-apt Release to map package downloads to
+        required: true
+        type: string
+        default: apt-mirror-2026.12.17-1
+  workflow_call:
+    inputs:
+      release_tag:
+        required: true
+        type: string
+  permissions:
+    contents: read
+    pages: write
+    id-token: write
+
+concurrency:
+  group: soryos-apt-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out Pages site
+        uses: actions/checkout@v4
+
+      - name: Install signature verification tool
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gpgv
+
+      - name: Fetch APT mirror tooling
+        run: git clone --depth 1 https://github.com/SoryOS-org/soryos-apt.git "$RUNNER_TEMP/soryos-apt"
+
+      - name: Build signed metadata and Release asset map
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          node "$RUNNER_TEMP/soryos-apt/tools/import-lordos-inventory.mjs" \
+            --keyring "$RUNNER_TEMP/soryos-apt/keys/lordos-archive-keyring.gpg"
+          node "$RUNNER_TEMP/soryos-apt/tools/build-pages-site.mjs" \
+            --tag "$RELEASE_TAG" \
+            --keyring "$RUNNER_TEMP/soryos-apt/keys/lordos-archive-keyring.gpg" \
+            --output "$RUNNER_TEMP/pages-site"
+          cp index.html .nojekyll "$RUNNER_TEMP/pages-site/"
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/pages-site
+
+      - name: Deploy Pages site
+        id: deployment
+        uses: actions/deploy-pages@v4
