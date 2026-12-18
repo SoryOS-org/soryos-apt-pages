@@ -69,6 +69,9 @@ jobs:
             --output "$RUNNER_TEMP/pages-site"
           cp index.html .nojekyll "$RUNNER_TEMP/pages-site/"
 
+      - name: Prepare the isolated SoryOS suite source
+        run: cp -a "$RUNNER_TEMP/pages-site/dists/stable" "$RUNNER_TEMP/soryos-source-stable"
+
       - name: Merge updated SoryOS Debian packages
         if: ${{ inputs.package_release_tag != '' }}
         env:
@@ -79,7 +82,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/local-debs"
           gh release download "$PACKAGE_RELEASE_TAG" --repo SoryOS-org/SoryOS --pattern '*.deb' --dir "$RUNNER_TEMP/local-debs"
           node tools/merge-local-packages.mjs \
-            --suite "$RUNNER_TEMP/pages-site/dists/stable" \
+            --suite "$RUNNER_TEMP/soryos-source-stable" \
             --packages "$RUNNER_TEMP/local-debs" \
             --asset-map "$RUNNER_TEMP/pages-site/asset-map.json" \
             --release-tag "$PACKAGE_RELEASE_TAG"
@@ -109,7 +112,7 @@ jobs:
           export GNUPGHOME="$RUNNER_TEMP/soryos-gnupg"
           suite="$RUNNER_TEMP/pages-site/dists/soryos-stable"
           node "$RUNNER_TEMP/soryos-apt/tools/sign-soryos-suite.mjs" \
-            --source "$RUNNER_TEMP/pages-site/dists/stable" \
+            --source "$RUNNER_TEMP/soryos-source-stable" \
             --output "$suite"
           cat > "$RUNNER_TEMP/soryos-apt-release.conf" <<'CONF'
           APT::FTPArchive::Release {
