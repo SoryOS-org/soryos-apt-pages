@@ -8,11 +8,20 @@ on:
         required: true
         type: string
         default: apt-mirror-2026.12.17-1
+      package_release_tag:
+        description: Optional SoryOS build release containing updated .deb packages
+        required: false
+        type: string
+        default: ''
   workflow_call:
     inputs:
       release_tag:
         required: true
         type: string
+      package_release_tag:
+        required: false
+        type: string
+        default: ''
     secrets:
       SORYOS_APT_SIGNING_KEY:
         required: true
@@ -42,7 +51,7 @@ jobs:
       - name: Install signature tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gnupg gpgv apt-utils
+          sudo apt-get install -y --no-install-recommends gnupg gpgv apt-utils xz-utils
 
       - name: Fetch APT mirror tooling
         run: git clone --depth 1 https://github.com/SoryOS-org/soryos-apt.git "$RUNNER_TEMP/soryos-apt"
@@ -59,6 +68,20 @@ jobs:
             --keyring "$RUNNER_TEMP/soryos-apt/keys/lordos-archive-keyring.gpg" \
             --output "$RUNNER_TEMP/pages-site"
           cp index.html .nojekyll "$RUNNER_TEMP/pages-site/"
+
+      - name: Merge updated SoryOS Debian packages
+        if: ${{ inputs.package_release_tag != '' }}
+        env:
+          PACKAGE_RELEASE_TAG: ${{ inputs.package_release_tag }}
+        run: |
+          case "$PACKAGE_RELEASE_TAG" in soryos-pkgs-[A-Za-z0-9._-]*) ;; *) echo 'invalid SoryOS package release tag' >&2; exit 1 ;; esac
+          mkdir -p "$RUNNER_TEMP/local-debs"
+          gh release download "$PACKAGE_RELEASE_TAG" --repo SoryOS-org/SoryOS --pattern '*.deb' --dir "$RUNNER_TEMP/local-debs"
+          node tools/merge-local-packages.mjs \
+            --suite "$RUNNER_TEMP/pages-site/dists/stable" \
+            --packages "$RUNNER_TEMP/local-debs" \
+            --asset-map "$RUNNER_TEMP/pages-site/asset-map.json" \
+            --release-tag "$PACKAGE_RELEASE_TAG"
 
       - name: Import SoryOS archive signing key
         env:
