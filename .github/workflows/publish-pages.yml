@@ -42,7 +42,7 @@ jobs:
       - name: Install signature tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gnupg gpgv
+          sudo apt-get install -y --no-install-recommends gnupg gpgv apt-utils
 
       - name: Fetch APT mirror tooling
         run: git clone --depth 1 https://github.com/SoryOS-org/soryos-apt.git "$RUNNER_TEMP/soryos-apt"
@@ -86,6 +86,18 @@ jobs:
           node "$RUNNER_TEMP/soryos-apt/tools/sign-soryos-suite.mjs" \
             --source "$RUNNER_TEMP/pages-site/dists/stable" \
             --output "$suite"
+          cat > "$RUNNER_TEMP/soryos-apt-release.conf" <<'CONF'
+          APT::FTPArchive::Release {
+            Origin "SoryOS";
+            Label "SoryOS";
+            Suite "soryos-stable";
+            Codename "soryos-stable";
+            Architectures "amd64 arm64";
+            Components "main";
+            Description "SoryOS stable APT archive";
+          };
+          CONF
+          apt-ftparchive -c "$RUNNER_TEMP/soryos-apt-release.conf" release "$suite" > "$suite/Release"
           umask 077
           printf '%s' "$SORYOS_APT_SIGNING_PASSPHRASE" > "$RUNNER_TEMP/soryos-apt-signing.passphrase"
           gpg --batch --yes --pinentry-mode loopback \
