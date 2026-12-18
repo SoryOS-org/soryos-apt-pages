@@ -9,7 +9,7 @@ on:
         type: string
         default: apt-mirror-2026.12.17-1
       package_release_tag:
-        description: Optional SoryOS build release containing updated .deb packages
+        description: Optional immutable SoryOS package release in SoryOS-org/soryos-apt
         required: false
         type: string
         default: ''
@@ -78,9 +78,9 @@ jobs:
           PACKAGE_RELEASE_TAG: ${{ inputs.package_release_tag }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          case "$PACKAGE_RELEASE_TAG" in soryos-pkgs-[A-Za-z0-9._-]*) ;; *) echo 'invalid SoryOS package release tag' >&2; exit 1 ;; esac
+          case "$PACKAGE_RELEASE_TAG" in soryos-local-[A-Za-z0-9._-]*) ;; *) echo 'invalid SoryOS APT package release tag' >&2; exit 1 ;; esac
           mkdir -p "$RUNNER_TEMP/local-debs"
-          gh release download "$PACKAGE_RELEASE_TAG" --repo SoryOS-org/SoryOS --pattern '*.deb' --dir "$RUNNER_TEMP/local-debs"
+          gh release download "$PACKAGE_RELEASE_TAG" --repo SoryOS-org/soryos-apt --pattern '*.deb' --dir "$RUNNER_TEMP/local-debs"
           node tools/merge-local-packages.mjs \
             --suite "$RUNNER_TEMP/soryos-source-stable" \
             --packages "$RUNNER_TEMP/local-debs" \

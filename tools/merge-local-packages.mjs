@@ -50,7 +50,7 @@ for (const arch of ['amd64','arm64']) {
     const key = `${fields.get('Package')}\0${pkgArch}\0${fields.get('Version')}`;
     if (byKey.has(key)) entries[byKey.get(key)] = { block, key };
     else { byKey.set(key, entries.length); entries.push({ block, key }); }
-    map.assets[filename] = `https://github.com/SoryOS-org/SoryOS/releases/download/${tag}/${encodeURIComponent(path.basename(file))}`;
+    map.assets[filename] = `https://github.com/SoryOS-org/soryos-apt/releases/download/${tag}/${encodeURIComponent(path.basename(file))}`;
   }
   entries.sort((a,b) => {
     const field = (s,k) => new RegExp(`^${k}: ([^\\n]+)`, 'm').exec(s)?.[1] || '';
