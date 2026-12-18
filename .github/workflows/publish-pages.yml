@@ -50,6 +50,7 @@ jobs:
       - name: Build LordOS-compatible metadata and Release asset map
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           node "$RUNNER_TEMP/soryos-apt/tools/import-lordos-inventory.mjs" \
             --keyring "$RUNNER_TEMP/soryos-apt/keys/lordos-archive-keyring.gpg"
