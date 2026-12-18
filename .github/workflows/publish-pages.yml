@@ -67,8 +67,8 @@ jobs:
             --tag "$RELEASE_TAG" \
             --keyring "$RUNNER_TEMP/soryos-apt/keys/lordos-archive-keyring.gpg" \
             --output "$RUNNER_TEMP/pages-site"
-          cp index.html .nojekyll "$RUNNER_TEMP/pages-site/"
-          cp -a assets docs en "$RUNNER_TEMP/pages-site/"
+          cp .nojekyll "$RUNNER_TEMP/pages-site/"
+          cp -a "$RUNNER_TEMP/soryos-apt/site/". "$RUNNER_TEMP/pages-site/"
 
       - name: Prepare the isolated SoryOS suite source
         run: cp -a "$RUNNER_TEMP/pages-site/dists/stable" "$RUNNER_TEMP/soryos-source-stable"
