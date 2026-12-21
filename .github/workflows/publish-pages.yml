@@ -73,20 +73,38 @@ jobs:
       - name: Prepare the isolated SoryOS suite source
         run: cp -a "$RUNNER_TEMP/pages-site/dists/stable" "$RUNNER_TEMP/soryos-source-stable"
 
-      - name: Merge updated SoryOS Debian packages
-        if: ${{ inputs.package_release_tag != '' }}
+      - name: Merge all published SoryOS Debian package releases
         env:
           PACKAGE_RELEASE_TAG: ${{ inputs.package_release_tag }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          case "$PACKAGE_RELEASE_TAG" in soryos-local-[A-Za-z0-9._-]*) ;; *) echo 'invalid SoryOS APT package release tag' >&2; exit 1 ;; esac
-          mkdir -p "$RUNNER_TEMP/local-debs"
-          gh release download "$PACKAGE_RELEASE_TAG" --repo SoryOS-org/soryos-apt --pattern '*.deb' --dir "$RUNNER_TEMP/local-debs"
-          node tools/merge-local-packages.mjs \
-            --suite "$RUNNER_TEMP/soryos-source-stable" \
-            --packages "$RUNNER_TEMP/local-debs" \
-            --asset-map "$RUNNER_TEMP/pages-site/asset-map.json" \
-            --release-tag "$PACKAGE_RELEASE_TAG"
+          set -euo pipefail
+          tags_file="$RUNNER_TEMP/soryos-local-tags.txt"
+          gh release list --repo SoryOS-org/soryos-apt --limit 200 \
+            --json tagName,isDraft,isPrerelease,publishedAt \
+            --jq '[.[] | select((.isDraft|not) and (.isPrerelease|not) and (.tagName|startswith("soryos-local-")))] | sort_by(.publishedAt, .tagName) | .[].tagName' \
+            > "$tags_file"
+          if [ -n "$PACKAGE_RELEASE_TAG" ]; then
+            case "$PACKAGE_RELEASE_TAG" in soryos-local-[A-Za-z0-9._-]*) ;; *) echo 'invalid SoryOS APT package release tag' >&2; exit 1 ;; esac
+            grep -qxF "$PACKAGE_RELEASE_TAG" "$tags_file" || { echo "requested SoryOS package release not found: $PACKAGE_RELEASE_TAG" >&2; exit 1; }
+          fi
+          if [ ! -s "$tags_file" ]; then
+            echo 'No published soryos-local-* releases to merge.'
+            exit 0
+          fi
+          while IFS= read -r tag; do
+            [ -n "$tag" ] || continue
+            echo "Merging SoryOS package release: $tag"
+            deb_dir="$RUNNER_TEMP/local-debs-$tag"
+            rm -rf "$deb_dir"
+            mkdir -p "$deb_dir"
+            gh release download "$tag" --repo SoryOS-org/soryos-apt --pattern '*.deb' --dir "$deb_dir"
+            node tools/merge-local-packages.mjs \
+              --suite "$RUNNER_TEMP/soryos-source-stable" \
+              --packages "$deb_dir" \
+              --asset-map "$RUNNER_TEMP/pages-site/asset-map.json" \
+              --release-tag "$tag"
+          done < "$tags_file"
 
       - name: Import SoryOS archive signing key
         env:
