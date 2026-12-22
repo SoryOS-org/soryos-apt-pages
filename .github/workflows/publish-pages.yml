@@ -156,7 +156,10 @@ jobs:
             Description "SoryOS stable APT archive";
           };
           CONF
-          apt-ftparchive -c "$RUNNER_TEMP/soryos-apt-release.conf" release "$suite" > "$suite/Release"
+          apt-ftparchive -c "$RUNNER_TEMP/soryos-apt-release.conf" \
+            -o APT::FTPArchive::Release::Patterns::=ReleaseNotes \
+            -o APT::FTPArchive::Release::Patterns::=ReleaseNotes.xz \
+            release "$suite" > "$suite/Release"
           umask 077
           printf '%s' "$SORYOS_APT_SIGNING_PASSPHRASE" > "$RUNNER_TEMP/soryos-apt-signing.passphrase"
           gpg --batch --yes --pinentry-mode loopback \
