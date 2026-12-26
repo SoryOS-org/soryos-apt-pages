@@ -71,10 +71,6 @@ jobs:
           UPSTREAM_BASE_URL: ${{ inputs.upstream_base_url }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          node "$RUNNER_TEMP/soryos-apt/tools/import-lordos-inventory.mjs" \
-            --keyring "$RUNNER_TEMP/soryos-apt/keys/lordos-archive-keyring.gpg" \
-            --base-url "$UPSTREAM_BASE_URL" \
-            --allow-unverified-index
           node "$RUNNER_TEMP/soryos-apt/tools/build-pages-site.mjs" \
             --tag "$RELEASE_TAG" \
             --keyring "$RUNNER_TEMP/soryos-apt/keys/lordos-archive-keyring.gpg" \
