@@ -57,6 +57,9 @@ jobs:
       - name: Check out Pages site
         uses: actions/checkout@v4
 
+      - name: Test local package merge
+        run: node tests/merge-local-packages.test.mjs
+
       - name: Install signature tools
         run: |
           sudo apt-get update
@@ -91,10 +94,11 @@ jobs:
           tags_file="$RUNNER_TEMP/soryos-local-tags.txt"
           gh release list --repo SoryOS-org/soryos-apt --limit 200 \
             --json tagName,isDraft,isPrerelease,publishedAt \
-            --jq '[.[] | select((.isDraft|not) and (.isPrerelease|not) and (.tagName|startswith("soryos-local-")))] | sort_by(.publishedAt, .tagName) | .[].tagName' \
+            --jq '[.[] | select((.isDraft|not) and (.isPrerelease|not) and (.tagName|test("^soryos-local-[0-9]+(\\.[0-9]+)+-[0-9]+$")))] | sort_by(.publishedAt, .tagName) | .[].tagName' \
             > "$tags_file"
           if [ -n "$PACKAGE_RELEASE_TAG" ]; then
-            case "$PACKAGE_RELEASE_TAG" in soryos-local-[A-Za-z0-9._-]*) ;; *) echo 'invalid SoryOS APT package release tag' >&2; exit 1 ;; esac
+            printf '%s\n' "$PACKAGE_RELEASE_TAG" | grep -Eq '^soryos-local-[0-9]+(\.[0-9]+)+-[0-9]+$' \
+              || { echo 'invalid SoryOS APT package release tag' >&2; exit 1; }
             grep -qxF "$PACKAGE_RELEASE_TAG" "$tags_file" || { echo "requested SoryOS package release not found: $PACKAGE_RELEASE_TAG" >&2; exit 1; }
           fi
           if [ ! -s "$tags_file" ]; then

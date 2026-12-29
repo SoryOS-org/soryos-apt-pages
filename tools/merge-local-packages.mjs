@@ -29,7 +29,7 @@ function digest(file, algorithm) { return crypto.createHash(algorithm).update(fs
 function parsePackages(text) { return text.trim().split(/\n\n+/).filter(Boolean).map(block => {
   const m = /^Package: ([^\n]+)\n/.exec(block); const a = /^Architecture: ([^\n]+)\n/m.exec(block); const v = /^Version: ([^\n]+)\n/m.exec(block);
   if (!m || !a || !v) throw new Error('existing Packages index has a malformed stanza');
-  return { block, key: `${m[1]}\0${a[1]}\0${v[1]}` };
+  return { block, package: m[1], architecture: a[1], key: `${m[1]}\0${a[1]}\0${v[1]}` };
 }); }
 function makeBlock(fields, file, filename) {
   let block = '';
@@ -40,11 +40,17 @@ function makeBlock(fields, file, filename) {
 }
 for (const arch of ['amd64','arm64']) {
   const index = path.join(suite, 'main', `binary-${arch}`, 'Packages');
-  let entries = parsePackages(fs.readFileSync(index, 'utf8'));
+  const local = debs.map(file => ({ file, fields: control(file) }))
+    .filter(({ fields }) => fields.get('Architecture') === arch || fields.get('Architecture') === 'all');
+  // This suite mirrors LordOS too. For a package SoryOS publishes for this
+  // architecture, remove the upstream records before adding the SoryOS builds;
+  // otherwise a higher LordOS version can become APT's candidate and replace
+  // SoryOS branding. Keep unrelated mirror packages and unsupported arches.
+  const owned = new Set(local.map(({ fields }) => fields.get('Package')));
+  let entries = parsePackages(fs.readFileSync(index, 'utf8')).filter(entry => !owned.has(entry.package));
   const byKey = new Map(entries.map((e,i) => [e.key,i]));
-  for (const file of debs) {
-    const fields = control(file), pkgArch = fields.get('Architecture');
-    if (pkgArch !== 'all' && pkgArch !== arch) continue;
+  for (const { file, fields } of local) {
+    const pkgArch = fields.get('Architecture');
     const filename = `pool/main/${fields.get('Package')[0]}/${fields.get('Package')}/${path.basename(file)}`;
     const block = makeBlock(fields, file, filename);
     const key = `${fields.get('Package')}\0${pkgArch}\0${fields.get('Version')}`;
