@@ -85,24 +85,24 @@ jobs:
       - name: Prepare the isolated SoryOS suite source
         run: cp -a "$RUNNER_TEMP/pages-site/dists/stable" "$RUNNER_TEMP/soryos-source-stable"
 
-      - name: Merge all published SoryOS Debian package releases
+      - name: Merge all published SoryOS and Hermes Debian package releases
         env:
           PACKAGE_RELEASE_TAG: ${{ inputs.package_release_tag }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tags_file="$RUNNER_TEMP/soryos-local-tags.txt"
+          tags_file="$RUNNER_TEMP/soryos-package-tags.txt"
           gh release list --repo SoryOS-org/soryos-apt --limit 200 \
             --json tagName,isDraft,isPrerelease,publishedAt \
-            --jq '[.[] | select((.isDraft|not) and (.isPrerelease|not) and (.tagName|test("^soryos-local-[0-9]+(\\.[0-9]+)+-[0-9]+$")))] | sort_by(.publishedAt, .tagName) | .[].tagName' \
+            --jq '[.[] | select((.isDraft|not) and (.isPrerelease|not) and (.tagName|test("^soryos-(hermes-)?local-[0-9]+(\\.[0-9]+)+-[0-9]+$")))] | sort_by(.publishedAt, .tagName) | .[].tagName' \
             > "$tags_file"
           if [ -n "$PACKAGE_RELEASE_TAG" ]; then
-            printf '%s\n' "$PACKAGE_RELEASE_TAG" | grep -Eq '^soryos-local-[0-9]+(\.[0-9]+)+-[0-9]+$' \
+            printf '%s\n' "$PACKAGE_RELEASE_TAG" | grep -Eq '^soryos-(hermes-)?local-[0-9]+(\.[0-9]+)+-[0-9]+$' \
               || { echo 'invalid SoryOS APT package release tag' >&2; exit 1; }
             grep -qxF "$PACKAGE_RELEASE_TAG" "$tags_file" || { echo "requested SoryOS package release not found: $PACKAGE_RELEASE_TAG" >&2; exit 1; }
           fi
           if [ ! -s "$tags_file" ]; then
-            echo 'No published soryos-local-* releases to merge.'
+            echo 'No published SoryOS or Hermes package releases to merge.'
             exit 0
           fi
           while IFS= read -r tag; do
